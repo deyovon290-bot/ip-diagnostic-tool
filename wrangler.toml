@@ -1,0 +1,15 @@
+name = "ip-diagnostic-tool"
+main = "api/index.js"
+compatibility_date = "2026-05-28"
+
+# Cloudflare D1 Database
+[[d1_databases]]
+binding = "DB"
+database_name = "ip-diagnostic-db"
+database_id = ""
+
+# Node.js compatibility
+node_compat = true
+
+[site]
+bucket = "./public"

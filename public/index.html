@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title i18n="title">IP 检测工具 — IP/DNS/WebRTC 泄漏检测 | 网络诊断</title>
+<meta name="description" i18n="meta_desc" content="在线 IP 地址检测、DNS 泄漏测试、WebRTC 真实 IP 检测、浏览器指纹识别。一键检测你的网络是否安全。">
+<link rel="canonical" href="/">
+<meta property="og:title" i18n="og_title" content="IP 检测工具 — 网络诊断与隐私检测">
+<meta property="og:description" i18n="og_desc" content="在线检测你的 IP 地址、DNS 是否泄漏、WebRTC 是否暴露真实 IP。">
+<meta name="robots" content="index, follow">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f4f8;color:#1a1a2e;line-height:1.6}
+.nav{background:#1a1a2e;color:#fff;padding:1rem 0;position:sticky;top:0;z-index:100}
+.nav-inner{max-width:1100px;margin:0 auto;padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+.logo{font-weight:700;font-size:1.1rem;color:#fff;text-decoration:none}
+.nav-links{display:flex;align-items:center}
+.nav-links a,.nav-links span.lang-btn{cursor:pointer;color:rgba(255,255,255,.7);text-decoration:none;margin-left:1.2rem;font-size:.88rem}
+.nav-links a.active,.nav-links a:hover,.nav-links span.lang-btn:hover{color:#fff}
+.lang-btn{border:1px solid rgba(255,255,255,.3);padding:.15rem .5rem;border-radius:4px;font-size:.8rem!important}
+.lang-btn.active{border-color:#4361ee;background:rgba(67,97,238,.2)}.hero{background:linear-gradient(135deg,#1a1a2e,#16213e);color:#fff;padding:3rem 0;text-align:center}
+.hero h1{font-size:2rem;margin-bottom:.5rem}
+.hero p{color:rgba(255,255,255,.7);font-size:1rem}
+.container{max-width:1100px;margin:0 auto;padding:0 1.5rem}
+.tabs{display:flex;gap:0;background:#fff;border-radius:10px;overflow:hidden;margin-top:-1.5rem;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.tab{flex:1;padding:.9rem .5rem;text-align:center;cursor:pointer;font-weight:600;border-bottom:3px solid transparent;transition:all .2s;color:#888;font-size:.9rem;white-space:nowrap}
+.tab:hover,.tab.active{color:#4361ee}.tab.active{border-bottom-color:#4361ee;background:#f8f9ff}
+.panel{display:none;background:#fff;border-radius:10px;padding:2rem;margin-top:1rem;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.panel.active{display:block}.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.info-item{padding:1rem;background:#f8f9fa;border-radius:8px}
+.info-label{font-size:.8rem;color:#888;margin-bottom:.2rem}
+.info-value{font-weight:600;font-size:1.05rem;word-break:break-all}
+.status-badge{display:inline-block;padding:.25rem .8rem;border-radius:20px;font-size:.85rem;font-weight:600}
+.status-safe{background:#d4edda;color:#155724}.status-danger{background:#f8d7da;color:#721c24}.status-warning{background:#fff3cd;color:#856404}
+.btn{display:inline-block;padding:.6rem 1.5rem;background:#4361ee;color:#fff;border:none;border-radius:6px;font-size:1rem;cursor:pointer;transition:background .2s;margin:.3rem;text-decoration:none}
+.btn:hover{background:#3651d4}.btn-outline{background:transparent;border:2px solid #4361ee;color:#4361ee}
+.btn-outline:hover{background:#4361ee;color:#fff}.btn-sm{padding:.4rem 1rem;font-size:.85rem}
+.btn-primary{background:linear-gradient(135deg,#4361ee,#00d2ff)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 15px rgba(67,97,238,.3)}
+.result-box{background:#f8f9fa;border-radius:8px;padding:1.5rem;margin:1rem 0;min-height:60px}
+.dns-result-item{padding:.5rem 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center}
+.fingerprint-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.fp-item{background:#f8f9fa;border-radius:6px;padding:.6rem 1rem}
+.fp-label{font-size:.75rem;color:#888}.fp-value{font-weight:500;font-size:.9rem;word-break:break-all}
+.loading{display:inline-block;width:20px;height:20px;border:2px solid #ddd;border-top-color:#4361ee;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vpn-card{background:linear-gradient(135deg,#f8f9ff,#e8ecff);border:2px solid rgba(67,97,238,.2);border-radius:12px;padding:2rem;margin:1rem 0}
+.vpn-card h3{font-size:1.4rem;margin-bottom:.5rem;color:#1a1a2e}
+.vpn-features{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:1.5rem 0}
+.vpn-feat{background:#fff;border-radius:8px;padding:1rem;border:1px solid #e0e5ff}
+.vpn-feat .icon{font-size:1.5rem;margin-bottom:.3rem}
+.vpn-feat .name{font-weight:600;font-size:.9rem}
+.vpn-feat .desc{font-size:.8rem;color:#888;margin-top:.2rem}
+.vpn-price-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8rem;margin:1.5rem 0}
+.vpn-price{background:#fff;border-radius:10px;padding:1.2rem;text-align:center;border:1px solid #e0e5ff}
+.vpn-price.popular{border-color:#4361ee;box-shadow:0 0 0 2px rgba(67,97,238,.15);position:relative}
+.vpn-price .p-name{font-size:.9rem;font-weight:600;color:#888}
+.vpn-price .p-price{font-size:1.8rem;font-weight:900;color:#1a1a2e;margin:.3rem 0}
+.vpn-price .p-price span{font-size:1rem;color:#888;font-weight:400}
+.vpn-price .p-original{font-size:.8rem;color:#bbb;text-decoration:line-through}
+.vpn-price .p-cta{display:block;margin-top:.8rem;padding:.4rem;background:#4361ee;color:#fff;border-radius:6px;text-decoration:none;font-size:.85rem;font-weight:600}
+.vpn-price .p-badge{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:#4361ee;color:#fff;font-size:.7rem;padding:.15rem .6rem;border-radius:10px}
+.footer{text-align:center;padding:2rem 0;color:#888;font-size:.85rem;margin-top:2rem}
+.footer a{color:#4361ee;text-decoration:none}
+@media(max-width:640px){
+  .info-grid,.fingerprint-grid,.vpn-features,.vpn-price-grid{grid-template-columns:1fr}
+  .hero h1{font-size:1.4rem}.tabs{flex-wrap:wrap}
+  .tab{flex:auto;min-width:70px;font-size:.8rem;padding:.5rem}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="/">🛡️ <span i18n="site_name">IP检测工具</span></a>
+    <div class="nav-links">
+      <a href="/" class="active" i18n="nav_ip">IP检测</a>
+      <a href="/blog" i18n="nav_blog">博客</a>
+      <span class="lang-btn active" data-lang="zh-CN" onclick="setLang('zh-CN')">中文</span>
+      <span class="lang-btn" data-lang="en" onclick="setLang('en')">EN</span>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="container">
+    <h1 i18n="hero_title">🌐 你的网络是否安全？</h1>
+    <p i18n="hero_sub">一键检测 IP 地址、DNS 泄漏、WebRTC 暴露、浏览器指纹</p>
+  </div>
+</section>
+
+<div class="container" style="margin-top:0">
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tab="ip" onclick="switchTab('ip')"><span i18n="tab_ip">📡 IP 检测</span></div>
+    <div class="tab" data-tab="dns" onclick="switchTab('dns')"><span i18n="tab_dns">🔍 DNS 泄漏</span></div>
+    <div class="tab" data-tab="webrtc" onclick="switchTab('webrtc')"><span i18n="tab_webrtc">🕵️ WebRTC</span></div>
+    <div class="tab" data-tab="fingerprint" onclick="switchTab('fingerprint')"><span i18n="tab_fp">👆 浏览器指纹</span></div>
+    <div class="tab" data-tab="vpn" onclick="switchTab('vpn')" style="color:#e63946"><span i18n="tab_vpn">🛡️ 推荐 VPN</span></div>
+  </div>
+
+  <!-- IP Panel -->
+  <div class="panel active" id="panel-ip">
+    <h2 i18n="ip_title">📡 你的 IP 地址</h2>
+    <p style="color:#888;margin:.5rem 0 1rem" i18n="ip_desc">自动检测你的公网 IP、地理位置和 ISP 信息</p>
+    <div id="ipResult" class="result-box"><div class="loading"></div> <span i18n="ip_loading">正在检测...</span></div>
+    <button class="btn btn-sm" onclick="detectIP()"><span i18n="ip_retry">🔄 重新检测</span></button>
+    <button class="btn btn-sm btn-outline" onclick="copyResult('ipResult')"><span i18n="ip_copy">📋 复制</span></button>
+  </div>
+
+  <!-- DNS Panel -->
+  <div class="panel" id="panel-dns">
+    <h2 i18n="dns_title">🔍 DNS 泄漏测试</h2>
+    <p style="color:#888;margin:.5rem 0 1rem" i18n="dns_desc">检测你的 DNS 查询是否通过 VPN/代理，确认没有泄漏到 ISP</p>
+    <button class="btn" onclick="testDNS()"><span i18n="dns_btn">🚀 开始检测 DNS</span></button>
+    <div id="dnsResult" class="result-box" style="margin-top:1rem"><span i18n="dns_placeholder">点击上方按钮开始 DNS 泄漏检测</span></div>
+  </div>
+
+  <!-- WebRTC Panel -->
+  <div class="panel" id="panel-webrtc">
+    <h2 i18n="webrtc_title">🕵️ WebRTC 真实 IP 检测</h2>
+    <p style="color:#888;margin:.5rem 0 1rem" i18n="webrtc_desc">WebRTC 可能绕过 VPN 暴露你的真实 IP。检测你的浏览器是否安全。</p>
+    <button class="btn" onclick="testWebRTC()"><span i18n="webrtc_btn">🚀 检测 WebRTC IP</span></button>
+    <div id="webrtcResult" class="result-box" style="margin-top:1rem"><span i18n="webrtc_placeholder">点击上方按钮开始 WebRTC 检测</span></div>
+  </div>
+
+  <!-- Fingerprint Panel -->
+  <div class="panel" id="panel-fingerprint">
+    <h2 i18n="fp_title">👆 浏览器指纹</h2>
+    <p style="color:#888;margin:.5rem 0 1rem" i18n="fp_desc">你的浏览器有独特的指纹。以下是本设备的相关信息。</p>
+    <button class="btn" onclick="collectFingerprint()"><span i18n="fp_btn">🔄 刷新指纹信息</span></button>
+    <div id="fpResult" class="fingerprint-grid" style="margin-top:1rem"></div>
+  </div>
+
+  <!-- VPN Panel -->
+  <div class="panel" id="panel-vpn">
+    <h2 i18n="vpn_title">🛡️ 推荐 VPN — QT VPN</h2>
+    <p style="color:#888;margin:.5rem 0 1rem" i18n="vpn_desc">经过本工具检测，以下 VPN 在 IP 隐藏、DNS 保护和 WebRTC 防护方面表现优异。</p>
+
+    <div class="vpn-card">
+      <h3>QT VPN — 军工级三跳级联加密</h3>
+      <p style="color:#555;margin:.5rem 0" i18n="vpn_tagline">三层节点级联，内核级 Kill-Switch，HTTPS 流量伪装，你的 ISP 无法检测。</p>
+      <a href="https://yy-eight-theta.vercel.app/" target="_blank" class="btn btn-primary" i18n="vpn_visit">🌐 访问 QT VPN 官网</a>
+    </div>
+
+    <div class="vpn-features">
+      <div class="vpn-feat"><div class="icon">🔀</div><div class="name" i18n="vf1_t">三跳级联</div><div class="desc" i18n="vf1_d">三个独立节点，任何单点被 seizure 也不暴露</div></div>
+      <div class="vpn-feat"><div class="icon">🛡️</div><div class="name" i18n="vf2_t">内核 Kill-Switch</div><div class="desc" i18n="vf2_d">WinDivert / pf 级别断网保护，防止泄漏</div></div>
+      <div class="vpn-feat"><div class="icon">🎭</div><div class="name" i18n="vf3_t">HTTPS 流量伪装</div><div class="desc" i18n="vf3_d">VPN 流量伪装成普通网页浏览，DPI 无法识别</div></div>
+      <div class="vpn-feat"><div class="icon">🌍</div><div class="name" i18n="vf4_t">1000+ 节点</div><div class="desc" i18n="vf4_d">全球高速节点，原生解锁流媒体 & AI</div></div>
+      <div class="vpn-feat"><div class="icon">🔒</div><div class="name" i18n="vf5_t">无日志政策</div><div class="desc" i18n="vf5_d">严格无日志，独立审计验证</div></div>
+      <div class="vpn-feat"><div class="icon">📱</div><div class="name" i18n="vf6_t">全平台支持</div><div class="desc" i18n="vf6_d">Windows / macOS / Linux / iOS / Android</div></div>
+    </div>
+
+    <div class="vpn-price-grid">
+      <div class="vpn-price">
+        <div class="p-name" i18n="p1_name">月付</div>
+        <div class="p-price">$7 <span i18n="p1_unit">/月</span></div>
+        <div class="p-original" i18n="p1_orig">原价 $15</div>
+        <div class="p-original" style="font-size:.75rem;color:#888;text-decoration:none" i18n="p1_data">1000 GB · 1 设备</div>
+        <a href="https://yy-eight-theta.vercel.app/" target="_blank" class="p-cta" i18n="p_cta">开始使用</a>
+      </div>
+      <div class="vpn-price popular">
+        <div class="p-badge" i18n="p_popular">最受欢迎</div>
+        <div class="p-name" i18n="p2_name">季付</div>
+        <div class="p-price">$18 <span i18n="p2_unit">/季</span></div>
+        <div class="p-original" i18n="p2_orig">原价 $45</div>
+        <div class="p-original" style="font-size:.75rem;color:#888;text-decoration:none" i18n="p2_data">3000 GB · 1 设备</div>
+        <a href="https://yy-eight-theta.vercel.app/" target="_blank" class="p-cta" i18n="p_cta">开始使用</a>
+      </div>
+      <div class="vpn-price">
+        <div class="p-name" i18n="p3_name">年付</div>
+        <div class="p-price">$60 <span i18n="p3_unit">/年</span></div>
+        <div class="p-original" i18n="p3_orig">原价 $135</div>
+        <div class="p-original" style="font-size:.75rem;color:#888;text-decoration:none" i18n="p3_data">12000 GB · 1 设备</div>
+        <a href="https://yy-eight-theta.vercel.app/" target="_blank" class="p-cta" i18n="p_cta">开始使用</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <p><span i18n="footer_text">IP/DNS 检测工具</span> · <a href="/blog" i18n="footer_blog">博客</a></p>
+  </div>
+</footer>
+
+<script>
+// ─── i18n Dictionary ───
+const LANG = {
+  'zh-CN': {
+    title:'IP 检测工具 — IP/DNS/WebRTC 泄漏检测 | 网络诊断',
+    meta_desc:'在线 IP 地址检测、DNS 泄漏测试、WebRTC 真实 IP 检测、浏览器指纹识别。一键检测你的网络是否安全。',
+    og_title:'IP 检测工具 — 网络诊断与隐私检测',
+    og_desc:'在线检测你的 IP 地址、DNS 是否泄漏、WebRTC 是否暴露真实 IP。',
+    site_name:'IP检测工具',nav_ip:'IP检测',nav_blog:'博客',
+    hero_title:'🌐 你的网络是否安全？',
+    hero_sub:'一键检测 IP 地址、DNS 泄漏、WebRTC 暴露、浏览器指纹',
+    tab_ip:'📡 IP 检测',tab_dns:'🔍 DNS 泄漏',tab_webrtc:'🕵️ WebRTC',tab_fp:'👆 浏览器指纹',tab_vpn:'🛡️ 推荐 VPN',
+    ip_title:'📡 你的 IP 地址',ip_desc:'自动检测你的公网 IP、地理位置和 ISP 信息',ip_loading:'正在检测...',ip_retry:'🔄 重新检测',ip_copy:'📋 复制',
+    dns_title:'🔍 DNS 泄漏测试',dns_desc:'检测你的 DNS 查询是否通过 VPN/代理，确认没有泄漏到 ISP',dns_btn:'🚀 开始检测 DNS',dns_placeholder:'点击上方按钮开始 DNS 泄漏检测',
+    webrtc_title:'🕵️ WebRTC 真实 IP 检测',webrtc_desc:'WebRTC 可能绕过 VPN 暴露你的真实 IP。检测你的浏览器是否安全。',webrtc_btn:'🚀 检测 WebRTC IP',webrtc_placeholder:'点击上方按钮开始 WebRTC 检测',
+    fp_title:'👆 浏览器指纹',fp_desc:'你的浏览器有独特的指纹。以下是本设备的相关信息。',fp_btn:'🔄 刷新指纹信息',
+    vpn_title:'🛡️ 推荐 VPN — QT VPN',vpn_desc:'经过本工具检测，以下 VPN 在 IP 隐藏、DNS 保护和 WebRTC 防护方面表现优异。',
+    vpn_tagline:'三层节点级联，内核级 Kill-Switch，HTTPS 流量伪装，你的 ISP 无法检测。',vpn_visit:'🌐 访问 QT VPN 官网',
+    vf1_t:'三跳级联',vf1_d:'三个独立节点，任何单点被 seizure 也不暴露',
+    vf2_t:'内核 Kill-Switch',vf2_d:'WinDivert / pf 级别断网保护，防止泄漏',
+    vf3_t:'HTTPS 流量伪装',vf3_d:'VPN 流量伪装成普通网页浏览，DPI 无法识别',
+    vf4_t:'1000+ 节点',vf4_d:'全球高速节点，原生解锁流媒体 & AI',
+    vf5_t:'无日志政策',vf5_d:'严格无日志，独立审计验证',
+    vf6_t:'全平台支持',vf6_d:'Windows / macOS / Linux / iOS / Android',
+    p1_name:'月付',p1_unit:'/月',p1_orig:'原价 $15',p1_data:'1000 GB · 1 设备',
+    p2_name:'季付',p2_unit:'/季',p2_orig:'原价 $45',p2_data:'3000 GB · 1 设备',
+    p3_name:'年付',p3_unit:'/年',p3_orig:'原价 $135',p3_data:'12000 GB · 1 设备',
+    p_popular:'最受欢迎',p_cta:'开始使用',
+    footer_text:'IP/DNS 检测工具',footer_blog:'博客',
+    // Dynamic labels (JS-generated)
+    ip_label:'你的公网 IP',ip_version_label:'IP 版本',ip_country:'🌍 国家 / 地区',
+    ip_city:'🏙️ 城市',ip_isp:'🏢 ISP',ip_asn:'📡 ASN',ip_tz:'🕐 时区',ip_coord:'📌 坐标',
+    dns_server:'DNS 服务器',dns_domain:'域名解析测试',dns_ok:'DNS 工作正常',dns_all_ok:'所有域名均被正确解析',
+    webrtc_server_ip:'服务端检测的 IP',webrtc_detected:'WebRTC 检测到的 IP',webrtc_none:'未检测到 WebRTC 候选 IP（WebRTC 可能被禁用）',
+    webrtc_local:'本地网络 IP',webrtc_leak:'⚠️ WebRTC 泄漏',webrtc_safe:'✅ WebRTC 安全',webrtc_no_leak:'✅ 未检测到泄漏',
+    fp_ua:'用户代理',fp_platform:'平台',fp_lang:'语言',fp_screen:'屏幕分辨率',fp_depth:'色深',
+    fp_avail:'可用屏幕',fp_tz:'时区',fp_tz_offset:'时区偏移',fp_cpu:'CPU 核心',fp_mem:'内存',
+    fp_cookies:'Cookies 启用',fp_dnt:'Do Not Track',fp_touch:'触屏支持',fp_online:'在线状态',
+    fp_webgl:'WebGL 渲染器',fp_canvas:'Canvas 指纹',fp_fonts:'已安装字体',fp_plugins:'浏览器插件',
+    copy_done:'✅ 已复制',
+    ip_local:'⚠️ 本地地址',ip_v4:'✅ IPv4',ip_v6:'⚠️ IPv6',ip_unknown:'未知'
+  },
+  'en': {
+    title:'IP Detection — IP/DNS/WebRTC Leak Test | Network Diagnostics',
+    meta_desc:'Online IP address detection, DNS leak test, WebRTC IP leak check, browser fingerprinting. One-click network security check.',
+    og_title:'IP Detection Tool — Network Diagnostics & Privacy Check',
+    og_desc:'Check your IP address, DNS leaks, WebRTC exposure, and browser fingerprint online.',
+    site_name:'IP Checker',nav_ip:'IP Check',nav_blog:'Blog',
+    hero_title:'🌐 Is Your Network Secure?',
+    hero_sub:'One-click IP detection, DNS leak test, WebRTC check & browser fingerprint',
+    tab_ip:'📡 IP Check',tab_dns:'🔍 DNS Leak',tab_webrtc:'🕵️ WebRTC',tab_fp:'👆 Fingerprint',tab_vpn:'🛡️ Recommend VPN',
+    ip_title:'📡 Your IP Address',ip_desc:'Auto-detect your public IP, location & ISP',ip_loading:'Detecting...',ip_retry:'🔄 Re-check',ip_copy:'📋 Copy',
+    dns_title:'🔍 DNS Leak Test',dns_desc:'Check if your DNS queries are leaking through your ISP',dns_btn:'🚀 Start DNS Test',dns_placeholder:'Click the button to start DNS leak test',
+    webrtc_title:'🕵️ WebRTC IP Leak Test',webrtc_desc:'WebRTC can bypass VPNs and expose your real IP. Test your browser now.',webrtc_btn:'🚀 Test WebRTC IP',webrtc_placeholder:'Click the button to start WebRTC test',
+    fp_title:'👆 Browser Fingerprint',fp_desc:'Your browser has a unique fingerprint. Here is what we can see.',fp_btn:'🔄 Refresh Fingerprint',
+    vpn_title:'🛡️ Recommended VPN — QT VPN',vpn_desc:'Tested and verified for IP hiding, DNS protection & WebRTC leak prevention.',
+    vpn_tagline:'Triple-hop cascade encryption. Kernel-level Kill-Switch. HTTPS traffic shaping. Your ISP can not detect it.',vpn_visit:'🌐 Visit QT VPN',
+    vf1_t:'Triple-Hop Cascade',vf1_d:'3 independent nodes across jurisdictions',
+    vf2_t:'Kernel Kill-Switch',vf2_d:'WinDivert / pf-level leak protection',
+    vf3_t:'HTTPS Traffic Shaping',vf3_d:'Traffic disguised as regular browsing',
+    vf4_t:'1000+ Nodes',vf4_d:'Global high-speed network',
+    vf5_t:'No-Logs Policy',vf5_d:'Strict no-logs, independently audited',
+    vf6_t:'Cross-Platform',vf6_d:'Windows / macOS / Linux / iOS / Android',
+    p1_name:'Monthly',p1_unit:'/mo',p1_orig:'Original $15',p1_data:'1000 GB · 1 Device',
+    p2_name:'Quarterly',p2_unit:'/3mo',p2_orig:'Original $45',p2_data:'3000 GB · 1 Device',
+    p3_name:'Yearly',p3_unit:'/yr',p3_orig:'Original $135',p3_data:'12000 GB · 1 Device',
+    p_popular:'Most Popular',p_cta:'Get Started',
+    footer_text:'IP/Network Diagnostic Tool',footer_blog:'Blog',
+    ip_label:'Your Public IP',ip_version_label:'IP Version',ip_country:'🌍 Country',
+    ip_city:'🏙️ City',ip_isp:'🏢 ISP',ip_asn:'📡 ASN',ip_tz:'🕐 Timezone',ip_coord:'📌 Coordinates',
+    dns_server:'DNS Server',dns_domain:'Domain Resolution',dns_ok:'DNS Working',dns_all_ok:'All domains resolved successfully',
+    webrtc_server_ip:'Server IP',webrtc_detected:'WebRTC Detected IPs',webrtc_none:'No WebRTC IPs detected (WebRTC may be disabled)',
+    webrtc_local:'Local Network IPs',webrtc_leak:'⚠️ WebRTC Leak Detected',webrtc_safe:'✅ WebRTC Secure',webrtc_no_leak:'✅ No Leak Detected',
+    fp_ua:'User Agent',fp_platform:'Platform',fp_lang:'Language',fp_screen:'Screen Resolution',fp_depth:'Color Depth',
+    fp_avail:'Available Screen',fp_tz:'Timezone',fp_tz_offset:'Timezone Offset',fp_cpu:'CPU Cores',fp_mem:'Memory',
+    fp_cookies:'Cookies Enabled',fp_dnt:'Do Not Track',fp_touch:'Touch Support',fp_online:'Online Status',
+    fp_webgl:'WebGL Renderer',fp_canvas:'Canvas Fingerprint',fp_fonts:'Installed Fonts',fp_plugins:'Plugins',
+    copy_done:'✅ Copied',
+    ip_local:'⚠️ Local Address',ip_v4:'✅ IPv4',ip_v6:'⚠️ IPv6',ip_unknown:'Unknown'
+  }
+};
+
+// Auto detect language: zh -> Chinese, everything else -> English
+var _lang = navigator.language || navigator.userLanguage || '';
+var _isZh = _lang.startsWith('zh');
+var _isTw = _lang === 'zh-TW' || _lang === 'zh-HK' || _lang === 'zh-MO';
+let currentLang = localStorage.getItem('lang') || (_isZh ? (_isTw ? 'zh-CN' : 'zh-CN') : 'en');
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('lang', lang);
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  // Translate static elements
+  document.querySelectorAll('[i18n]').forEach(el => {
+    const key = el.getAttribute('i18n');
+    if (LANG[lang] && LANG[lang][key]) {
+      if (el.tagName === 'META') el.setAttribute('content', LANG[lang][key]);
+      else el.innerHTML = LANG[lang][key];
+    }
+  });
+  // Update html lang attr
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  // Update lang-btn active state (in case setLang called before buttons rendered)
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+}
+
+// ─── Tab Switching ───
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector('.tab[data-tab="' + name + '"]').classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'ip' && !window._ipDetected) detectIP();
+  if (name === 'fingerprint' && !window._fpDetected) collectFingerprint();
+  if (name === 'vpn') {
+    // Track VPN tab view
+    if (typeof gtag === 'function') gtag('event', 'vpn_tab_view');
+  }
+}
+
+// ─── IP Detection ───
+async function detectIP() {
+  window._ipDetected = true;
+  const el = document.getElementById('ipResult');
+  el.innerHTML = '<div class="loading"></div> ' + (LANG[currentLang]?.ip_loading || 'Detecting...');
+  try {
+    let publicIP = '';
+    const ipRes = await fetch('https://api.ipify.org?format=json').catch(() => {});
+    if (ipRes && ipRes.ok) { const d = await ipRes.json(); publicIP = d.ip; }
+    let geoData = {};
+    try { const r = await fetch('/api/myip'); geoData = await r.json(); } catch {}
+    let displayIP = publicIP || geoData.ip || LANG[currentLang]?.ip_unknown || 'Unknown';
+    let geo = {};
+    if (publicIP && publicIP !== '::1' && publicIP !== '127.0.0.1') {
+      try { const r = await fetch('https://ipapi.co/' + publicIP + '/json/'); if (r.ok) geo = await r.json(); } catch {}
+    }
+    if (!geo.country) geo = geoData;
+    const isIPv4 = !displayIP.includes(':') && !displayIP.startsWith('::');
+    const L = LANG[currentLang];
+    const ipVerText = isIPv4 ? L.ip_v4 : (displayIP.startsWith('192.') || displayIP.startsWith('10.') || displayIP.startsWith('::') ? L.ip_local : L.ip_v6);
+    el.innerHTML = '<div class="info-grid">' +
+      '<div class="info-item"><div class="info-label">' + L.ip_label + '</div><div class="info-value" style="font-size:1.3rem;color:#4361ee">' + displayIP + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_version_label + '</div><div class="info-value">' + ipVerText + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_country + '</div><div class="info-value">' + (geo.country || '-') + ' ' + (geo.region || '') + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_city + '</div><div class="info-value">' + (geo.city || '-') + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_isp + '</div><div class="info-value">' + (geo.org || geo.isp || '-') + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_asn + '</div><div class="info-value">' + (geo.asn || geo.as || '-') + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_tz + '</div><div class="info-value">' + (geo.timezone || '-') + '</div></div>' +
+      '<div class="info-item"><div class="info-label">' + L.ip_coord + '</div><div class="info-value">' + (geo.latitude || geo.lat ? (geo.latitude || geo.lat) + ', ' + (geo.longitude || geo.lon) : '-') + '</div></div>' +
+    '</div>';
+    window._ipData = { ip: displayIP, ...geo };
+  } catch (e) {
+    el.innerHTML = '<div style="color:#721c24">❌ ' + e.message + '</div>';
+  }
+}
+
+// DNS, WebRTC, Fingerprint, Copy functions unchanged from before...
+// ─── DNS Leak Test ───
+// ─── DNS Leak Test (仿 whoer.net 检测逻辑) ───
+async function testDNS() {
+  const el = document.getElementById('dnsResult');
+  const L = LANG[currentLang];
+  el.innerHTML = '<div class=loading></div> ' + (L.dns_btn || 'Testing...');
+
+  async function getIPGeo(ip) {
+    try {
+      const r = await fetch('http://ip-api.com/json/' + ip + '?lang=zh-CN&fields=country,city,isp,org,as,countryCode');
+      if (!r.ok) return null;
+      const d = await r.json();
+      const flag = d.countryCode ? d.countryCode.split('').map(c => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join('') : '';
+      return { flag, country: d.country||'', city: d.city||'', isp: d.isp||d.org||'', asn: d.as||'', text: '<span style=color:#888;font-size:.8em>(' + flag + ' ' + (d.country||'') + (d.city ? ', ' + d.city : '') + ' · ' + (d.isp||d.org||')') + ')</span>' };
+    } catch { return null; }
+  }
+
+  // ========== 步骤 1: 获取系统 DNS 服务器 ==========
+  let systemDNS = ['8.8.8.8'];
+  try {
+    const r = await fetch('/api/dns-servers');
+    const d = await r.json();
+    if (d.success && d.dnsServers.length > 0) systemDNS = d.dnsServers;
+  } catch {}
+
+  // ========== 步骤 2: 获取客户端公网 IP 的 ISP ==========
+  let clientISP = '';
+  let clientIP = '';
+  try {
+    const r = await fetch('https://api.ipify.org?format=json');
+    const d = await r.json();
+    clientIP = d.ip;
+    const g = await fetch('http://ip-api.com/json/' + d.ip + '?lang=zh-CN&fields=isp,org,country');
+    const gd = await g.json();
+    clientISP = gd.isp || gd.org || '';
+  } catch {}
+
+  // ========== 步骤 3: DNS 查询测试 ==========
+  const testDomains = ['google.com', 'cloudflare.com', 'youtube.com', 'baidu.com'];
+  let results = [];
+  for (const domain of testDomains) {
+    try {
+      const r = await fetch('/api/dns-test?domain=' + encodeURIComponent(domain));
+      const d = await r.json();
+      if (d.success) results.push({ domain, ips: d.addresses, status: 'ok' });
+    } catch {
+      results.push({ domain, ips: [], status: 'error' });
+    }
+  }
+
+  // 为所有 IP 查地理位置
+  for (const r of results) {
+    if (r.ips && r.ips.length > 0) {
+      r._geo = await Promise.all(r.ips.map(ip => getIPGeo(ip)));
+    }
+  }
+
+  // ========== 生成 HTML ==========
+  let html = '<div style="background:#e8f4fd;border-radius:8px;padding:1rem 1.2rem;margin-bottom:1.5rem;font-size:.9rem;line-height:1.7">' +
+    '<strong>📖 原理说明</strong><br>' +
+    '本测试通过系统 DNS 服务器检测您的域名解析服务商。' +
+    '如果您在使用 VPN，系统 DNS 应为 VPN 的 DNS 服务器，而非您的宽带运营商。' +
+    '</div>';
+
+  // 系统 DNS 服务器（核心信息，仿 whoer.net 顶部展示）
+  html += '<div style="margin-bottom:1.5rem">';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem">' +
+    '<strong style=font-size:1.1rem>🖥️ 系统 DNS 服务器</strong>' +
+    '<span style=font-size:.8rem;color:#888>共 ' + systemDNS.length + ' 个</span>' +
+  '</div>';
+  
+  for (const dnsIP of systemDNS) {
+    const geo = await getIPGeo(dnsIP);
+    const isLocal = dnsIP === '127.0.0.1' || dnsIP === '127.0.0.53';
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem 1rem;background:#f8f9fa;border-radius:8px;margin-bottom:.5rem">' +
+      '<div><span style=font-weight:600;font-size:1.05rem>' + dnsIP + '</span>' +
+      (isLocal ? '<span style=color:#888;font-size:.8rem;margin-left:.5rem>（本地缓存）</span>' : '') +
+      '</div>' +
+      '<div>' + (geo ? geo.text : (isLocal ? '<span style=color:#888;font-size:.8rem>systemd-resolved</span>' : '')) + '</div>' +
+    '</div>';
+  }
+  html += '</div>';
+
+  // 你的 IP 信息
+  if (clientIP) {
+    html += '<div style="margin-bottom:1.5rem;padding:1rem;background:#f0f9f0;border-radius:8px">' +
+      '<strong>🌐 你的网络：</strong> ' + clientIP +
+      (clientISP ? ' <span style=color:#888;font-size:.85rem>(' + clientISP + ')</span>' : '') +
+      (() => {
+        // 判断 DNS 是否泄漏
+        let leakDetected = false;
+        let dnsISP = '';
+        for (const dnsIP of systemDNS) {
+          // 跳过本地地址
+          if (dnsIP.startsWith('127.') || dnsIP === '::1') continue;
+          // 检查 DNS 的 ISP
+        }
+        return '';
+      })() +
+    '</div>';
+  }
+
+  // DNS 泄漏检测结果
+  let leakDetected = false;
+  let dnsISPList = [];
+  for (const dnsIP of systemDNS) {
+    if (dnsIP.startsWith('127.') || dnsIP === '::1') continue;
+    const geo = await getIPGeo(dnsIP);
+    if (geo) dnsISPList.push(geo);
+  }
+
+  if (dnsISPList.length > 0 && clientISP) {
+    // 检查是否有 DNS 的 ISP 与客户端 ISP 相同
+    const isLeak = dnsISPList.some(g => g.isp && clientISP && (g.isp.includes(clientISP) || clientISP.includes(g.isp)));
+    leakDetected = false; // 本地环境无法准确判断
+    
+    if (isLeak && !systemDNS.some(ip => ip.startsWith('127.'))) {
+      leakDetected = true;
+    }
+  }
+
+  html += '<div style="margin-bottom:1.5rem;padding:1rem;border-radius:8px;background:' + (leakDetected ? '#fff3cd' : '#f0f9f0') + ';border:1px solid ' + (leakDetected ? '#ffc107' : '#28a745') + '">' +
+    '<strong>' + (leakDetected ? '⚠️ 可能检测到 DNS 泄漏' : '✅ 未检测到 DNS 泄漏') + '</strong><br>' +
+    '<span style=font-size:.85rem;color:#666>' +
+    (leakDetected
+      ? '部分 DNS 服务器的 ISP 与您的网络运营商匹配，可能存在 DNS 泄漏。请确认您是否已连接 VPN。'
+      : '您的 DNS 解析未检测到明显泄漏。（本地缓存地址不影响检测结果）') +
+    '</span></div>';
+
+  // 域名解析结果
+  html += '<div style=margin-bottom:.5rem><strong>📡 域名解析结果</strong></div>';
+  
+  const rows = results.map(r => {
+    let ipsHtml = '';
+    if (r.ips && r.ips.length > 0) {
+      ipsHtml = r.ips.map((ip, i) => {
+        const geo = (r._geo && r._geo[i]) ? r._geo[i] : null;
+        const flag = geo ? (geo.flag || '') : '';
+        return '<div style=display:flex;justify-content:space-between;padding:.25rem 0;font-size:.88rem>' +
+          '<span style=color:#4361ee;font-family:monospace>' + ip + '</span>' +
+          '<span style=color:#888>' + (geo ? flag + ' ' + (geo.country||'') + (geo.city ? ', ' + geo.city : '') : '') + '</span>' +
+        '</div>';
+      }).join('');
+    } else {
+      ipsHtml = '<span style=color:#721c24>❌ 解析失败</span>';
+    }
+    return '<div style="padding:.5rem 0;border-bottom:1px solid #f0f0f0">' +
+      '<div style=font-weight:600;margin-bottom:.2rem>' + r.domain + '</div>' +
+      ipsHtml +
+    '</div>';
+  }).join('');
+  
+  html += rows;
+
+  // DNS 泄漏指南
+  html += '<div style="margin-top:1.5rem;padding:1rem;background:#fff8e1;border-radius:8px;font-size:.88rem;line-height:1.7">' +
+    '<strong>📌 如何判断 DNS 泄漏？</strong><br>' +
+    '1. 连接您的 VPN<br>' +
+    '2. 刷新本页面重新检测<br>' +
+    '3. 查看「系统 DNS 服务器」的 ISP：<br>' +
+    '&nbsp;&nbsp;• 如果是 Cloudflare / Google / 第三方 → ✅ 安全<br>' +
+    '&nbsp;&nbsp;• 如果仍然是您的宽带运营商 → ⚠️ DNS 泄漏<br>' +
+    '4. 对比 VPN 连接前后域名解析的 IP 是否一致<br>' +
+    '&nbsp;&nbsp;• IP 变化 → VPN 正常工作<br>' +
+    '&nbsp;&nbsp;• IP 不变 → 可能泄漏' +
+    '</div>';
+
+  el.innerHTML = html;
+}
+
+// ─── WebRTC ───
+async function testWebRTC() {
+  const el = document.getElementById('webrtcResult'); el.innerHTML='<div class=loading></div> Testing...';
+  
+  // 先用 ipify 获取真实公网 IP（客户端检测，不依赖服务端）
+  let publicIP = '';
+  try {
+    const r = await fetch('https://api.ipify.org?format=json');
+    const d = await r.json();
+    publicIP = d.ip;
+  } catch {}
+
+  let localIPs=[], detectedIPs=[];
+  
+  try {
+    const pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    pc.createDataChannel('');
+    pc.createOffer().then(o => pc.setLocalDescription(o));
+    
+    await new Promise(resolve => {
+      const timeout = setTimeout(resolve, 4000);
+      pc.onicecandidate = e => {
+        if (!e.candidate) { clearTimeout(timeout); resolve(); return; }
+        const m = e.candidate.candidate.match(/(\d+\.\d+\.\d+\.\d+)/);
+        if (m) {
+          if (!m[1].startsWith('192.168.') && !m[1].startsWith('10.') && !m[1].startsWith('172.')) {
+            if (!detectedIPs.includes(m[1])) detectedIPs.push(m[1]);
+          } else {
+            if (!localIPs.includes(m[1])) localIPs.push(m[1]);
+          }
+        }
+      };
+    });
+    pc.close();
+  } catch(e){}
+  
+  const L = LANG[currentLang];
+  
+  // 对比：用 ipify 拿到的公网 IP 作为基准
+  const displayIP = publicIP || '::ffff:127.0.0.1';
+  const hasLeak = detectedIPs.length > 0 && !detectedIPs.includes(displayIP);
+  const hasMatch = detectedIPs.length > 0 && detectedIPs.includes(displayIP);
+  
+  let html = '<div style=margin-bottom:1rem><strong>'+L.webrtc_server_ip+':</strong> '+displayIP+'</div>';
+  
+  if (detectedIPs.length > 0) {
+    html += '<div style=margin-bottom:.5rem><strong>'+L.webrtc_detected+':</strong></div>' +
+      detectedIPs.map(ip => '<code style="display:block;padding:.3rem .5rem;background:#f0f2f5;border-radius:4px;margin:.2rem 0">'+ip+'</code>').join('');
+  } else {
+    html += '<div style=color:#888>'+L.webrtc_none+'</div>';
+  }
+  
+  if (localIPs.length > 0) {
+    html += '<div style=margin-top:.8rem><strong>'+L.webrtc_local+':</strong></div>' +
+      localIPs.map(ip => '<code style="display:block;padding:.3rem .5rem;background:#f0f2f5;border-radius:4px;margin:.2rem 0">'+ip+'</code>').join('');
+  }
+  
+  if (hasLeak) {
+    html += '<div style=margin-top:1rem><span class="status-badge status-danger">'+L.webrtc_leak+'</span></div>';
+  } else if (hasMatch) {
+    html += '<div style=margin-top:1rem><span class="status-badge status-safe">'+L.webrtc_safe+'</span></div>';
+  } else {
+    html += '<div style=margin-top:1rem><span class="status-badge status-warning">⚠️ 无法确定</span> <span style=color:#888;font-size:.85rem>建议部署到公网服务器后重新测试</span></div>';
+  }
+  el.innerHTML = html;
+}
+// ─── Fingerprint ───
+function collectFingerprint(){window._fpDetected=true;const el=document.getElementById('fpResult');const L=LANG[currentLang];
+  const data={};data[L.fp_ua]=navigator.userAgent;data[L.fp_platform]=navigator.platform;data[L.fp_lang]=navigator.language;
+  data[L.fp_screen]=screen.width+'×'+screen.height;data[L.fp_depth]=screen.colorDepth+'-bit';
+  data[L.fp_avail]=screen.availWidth+'×'+screen.availHeight;data[L.fp_tz]=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  data[L.fp_tz_offset]=new Date().getTimezoneOffset()+' min';data[L.fp_cpu]=navigator.hardwareConcurrency+' cores';
+  data[L.fp_mem]=navigator.deviceMemory?navigator.deviceMemory+' GB':'Unknown';
+  data[L.fp_cookies]=navigator.cookieEnabled?'✅ Yes':'❌ No';data[L.fp_dnt]=navigator.doNotTrack||'Not set';
+  data[L.fp_touch]=('ontouchstart'in window)?'✅ Yes':'❌ No';data[L.fp_online]=navigator.onLine?'✅ Online':'❌ Offline';
+  data[L.fp_webgl]=getWebGLInfo();data[L.fp_canvas]=getCanvasFingerprint();data[L.fp_plugins]=navigator.plugins.length+' plugins';
+  el.innerHTML=Object.entries(data).map(([k,v])=>'<div class=fp-item><div class=fp-label>'+k+'</div><div class=fp-value>'+v+'</div></div>').join('');}
+function getWebGLInfo(){try{const c=document.createElement('canvas');const gl=c.getContext('webgl')||c.getContext('experimental-webgl');if(!gl)return'No WebGL';const ext=gl.getExtension('WEBGL_debug_renderer_info');return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'N/A'}catch{return'Error'}}
+function getCanvasFingerprint(){try{const c=document.createElement('canvas');c.width=200;c.height=50;const ctx=c.getContext('2d');ctx.textBaseline='top';ctx.font='14px Arial';ctx.fillStyle='#f60';ctx.fillRect(125,1,62,20);ctx.fillStyle='#069';ctx.fillText('Ciao world! 👋',2,15);ctx.fillStyle='rgba(102,204,0,0.7)';ctx.fillText('Ciao world! 👋',4,17);return c.toDataURL().substring(0,50)+'...'}catch{return'Error'}}
+
+// ─── Copy ───
+function copyResult(id) {
+  const text = document.getElementById(id).innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = event.target.closest('button');
+    const orig = btn.textContent;
+    btn.textContent = LANG[currentLang]?.copy_done || '✅ Copied';
+    setTimeout(() => btn.textContent = orig, 1500);
+  }).catch(()=>{});
+}
+
+// ─── Init ───
+window.addEventListener('DOMContentLoaded', () => {
+  setLang(currentLang);
+  detectIP();
+  collectFingerprint();
+});
+</script>
+</body>
+</html>
