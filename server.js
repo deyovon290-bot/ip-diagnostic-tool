@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const blog = require('./lib/blog');
+const db = require('./lib/db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -41,7 +42,6 @@ app.use(express.urlencoded({ extended: true }));
 
 /**
  * GET /api/myip — 服务端检测的客户端 IP + 地理位置
- * 多源交叉验证以提高准确性
  */
 app.get('/api/myip', async (req, res) => {
   const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim()
@@ -50,7 +50,6 @@ app.get('/api/myip', async (req, res) => {
     || 'unknown';
 
   try {
-    // 使用 ip-api.com 获取地理位置信息（免费，支持中文）
     const geoRes = await fetch('http://ip-api.com/json/' + clientIp + '?lang=zh-CN');
     const geo = await geoRes.json();
 
@@ -69,7 +68,6 @@ app.get('/api/myip', async (req, res) => {
       source: 'ip-api.com'
     });
   } catch (err) {
-    // fallback: 只返回 IP
     res.json({
       success: true,
       ip: clientIp,
@@ -88,7 +86,6 @@ app.get('/api/myip', async (req, res) => {
  * GET /api/dns-servers — 检测当前系统的 DNS 服务器
  */
 app.get('/api/dns-servers', (req, res) => {
-  // 读取系统 DNS 配置
   let dnsServers = [];
   try {
     const resolv = fs.readFileSync('/etc/resolv.conf', 'utf-8');
@@ -98,9 +95,8 @@ app.get('/api/dns-servers', (req, res) => {
       .filter(Boolean);
   } catch {}
   
-  // 如果没有读到（Windows/容器），尝试用 DNS resolve 检测
   if (dnsServers.length === 0) {
-    dnsServers = ['8.8.8.8', '1.1.1.1']; // 默认公共 DNS
+    dnsServers = ['8.8.8.8', '1.1.1.1'];
   }
   
   res.json({ success: true, dnsServers });
@@ -108,7 +104,6 @@ app.get('/api/dns-servers', (req, res) => {
 
 /**
  * GET /api/dns-test — DNS 泄漏检测
- * 获取域名解析结果 + DNS 服务器信息
  */
 app.get('/api/dns-test', (req, res) => {
   const _dns = require('dns');
@@ -128,7 +123,6 @@ app.get('/api/dns-test', (req, res) => {
 
 /**
  * GET /api/proxy-check — 代理/VPN 检测
- * 检测客户端 IP 是否来自已知代理/VPN
  */
 app.get('/api/proxy-check', async (req, res) => {
   const clientIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim()
@@ -138,7 +132,6 @@ app.get('/api/proxy-check', async (req, res) => {
     const geoRes = await fetch('http://ip-api.com/json/' + clientIp);
     const geo = await geoRes.json();
 
-    // 基于地理位置和 ISP 特征做简单判断
     const isProxy = geo.proxy || geo.mobile || false;
     const isHosting = geo.hosting || false;
 
@@ -160,20 +153,20 @@ app.get('/api/proxy-check', async (req, res) => {
 // Blog Routes
 // ────────────────────────────────────────
 
-app.get('/blog', (req, res) => {
+app.get('/blog', async (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const tag = req.query.tag || null;
   const limit = 10;
-  let posts = tag ? blog.getByTag(tag) : blog.getAll();
+  let posts = tag ? await blog.getByTag(tag) : await blog.getAll();
   const totalPages = Math.ceil(posts.length / limit);
   const paginated = posts.slice((page - 1) * limit, page * limit);
-  const tags = blog.getAllTags();
+  const tags = await blog.getAllTags();
   const baseUrl = getBaseUrl(req);
   res.send(renderBlogList(paginated, { page, totalPages, tag, tags, baseUrl }));
 });
 
-app.get('/blog/sitemap.xml', (req, res) => {
-  const posts = blog.getAll();
+app.get('/blog/sitemap.xml', async (req, res) => {
+  const posts = await blog.getAll();
   const baseUrl = getBaseUrl(req);
   const now = new Date().toISOString().split('T')[0];
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
@@ -188,33 +181,30 @@ app.get('/blog/sitemap.xml', (req, res) => {
 
 /**
  * External link redirect / tracker
- * GET /go?to=https://example.com
  */
 app.get('/go', (req, res) => {
   const to = req.query.to;
   if (!to) return res.status(400).send('Missing ?to= parameter');
   
-  // Validate URL
   try {
     const url = new URL(decodeURIComponent(to));
-    // Only allow http(s) URLs
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       return res.status(400).send('Invalid URL');
     }
-    
-    // Track the click (log for now, could store in DB later)
     console.log('[OUT]', new Date().toISOString(), url.href);
-    
-    // Redirect with 302 (temporary, not cached by search engines)
     return res.redirect(302, url.href);
   } catch {
     return res.status(400).send('Invalid URL');
   }
 });
 
-app.get('/blog/:slug', (req, res) => {
-  const post = blog.getBySlug(req.params.slug);
+app.get('/blog/:slug', async (req, res) => {
+  const post = await blog.getBySlug(req.params.slug);
   if (!post) return res.status(404).send(render404());
+  
+  // Increment view count in background (don't wait)
+  blog.incrementView(req.params.slug).catch(() => {});
+  
   const rendered = blog.render(post);
   res.send(renderBlogPost(rendered, { baseUrl: getBaseUrl(req) }));
 });
@@ -230,7 +220,6 @@ app.post('/admin/login', (req, res) => {
   }
   const token = crypto.randomBytes(24).toString('hex');
   sessions.set(token, Date.now() + 86400000); // 24h
-  // Set cookie and redirect
   res.setHeader('Set-Cookie', 'token=' + token + '; Path=/; Max-Age=86400; HttpOnly');
   res.redirect('/admin?token=' + token);
 });
@@ -260,45 +249,82 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-app.get('/admin', requireAdmin, (req, res) => {
-  const posts = blog.getAll();
+app.get('/admin', requireAdmin, async (req, res) => {
+  const posts = await blog.getAll();
   const totalViews = posts.reduce((s, p) => s + (p.view_count || 0), 0);
-  const allTags = blog.getAllTags();
+  const allTags = await blog.getAllTags();
   const token = req.adminToken || req.query.token || req.cookies?.token || '';
   res.send(renderAdminDashboard(posts, totalViews, allTags, token));
 });
 
 app.get('/admin/new', requireAdmin, (req, res) => res.send(renderAdminEditor(null, req.adminToken)));
 
-app.get('/admin/edit/:slug', requireAdmin, (req, res) => {
-  const post = blog.getBySlug(req.params.slug);
+app.get('/admin/edit/:slug', requireAdmin, async (req, res) => {
+  const post = await blog.getBySlug(req.params.slug);
   if (!post) return res.status(404).send('Post not found');
   res.send(renderAdminEditor(post, req.adminToken));
 });
 
-app.post('/admin/save', requireAdmin, (req, res) => {
+app.post('/admin/save', requireAdmin, async (req, res) => {
   const { title, slug, content, excerpt, tags, author, date } = req.body;
   if (!title || !slug) return res.status(400).send('Title and slug required');
+  
   const tagArr = tags ? tags.split(',').map(t => t.trim()).filter(Boolean) : [];
-  const finalSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, '');
-  const fp = path.join(__dirname, 'content', 'blog', finalSlug + '.md');
-  const fm = ['---',
-    'title: "' + title.replace(/"/g, '\\"') + '"',
-    'slug: ' + finalSlug,
-    'date: ' + (date || new Date().toISOString().split('T')[0]),
-    'tags: [' + tagArr.map(t => '"' + t + '"').join(', ') + ']',
-    'excerpt: "' + (excerpt || '').replace(/"/g, '\\"') + '"',
-    'author: "' + (author || 'Admin').replace(/"/g, '\\"') + '"',
-    '---', '', content
-  ].join('\n');
-  fs.writeFileSync(fp, fm, 'utf-8');
-  res.redirect('/admin?token=' + (req.adminToken || ''));
+  
+  try {
+    const finalSlug = await blog.saveToDb({
+      title,
+      slug,
+      content,
+      excerpt,
+      tags: tagArr,
+      author,
+      date
+    });
+    res.redirect('/admin?token=' + (req.adminToken || ''));
+  } catch (e) {
+    console.error('[Admin] Save error:', e.message);
+    res.status(500).send('保存失败: ' + e.message);
+  }
 });
 
-app.post('/admin/delete/:slug', requireAdmin, (req, res) => {
-  const fp = path.join(__dirname, 'content', 'blog', req.params.slug + '.md');
-  if (fs.existsSync(fp)) fs.unlinkSync(fp);
-  res.redirect('/admin?token=' + (req.adminToken || ''));
+app.post('/admin/delete/:slug', requireAdmin, async (req, res) => {
+  try {
+    await blog.deleteFromDb(req.params.slug);
+    
+    // Also try to delete file if it exists
+    const fp = path.join(__dirname, 'content', 'blog', req.params.slug + '.md');
+    if (fs.existsSync(fp)) {
+      try { fs.unlinkSync(fp); } catch {}
+    }
+    
+    res.redirect('/admin?token=' + (req.adminToken || ''));
+  } catch (e) {
+    res.status(500).send('删除失败: ' + e.message);
+  }
+});
+
+// ─── Migration endpoint: import .md files into DB ───
+app.post('/admin/migrate', requireAdmin, async (req, res) => {
+  try {
+    const filePosts = blog.getFromFiles();
+    let imported = 0;
+    for (const p of filePosts) {
+      await blog.saveToDb({
+        title: p.title,
+        slug: p.slug,
+        content: p.content,
+        excerpt: p.excerpt,
+        tags: p.tags,
+        author: p.author,
+        date: p.date
+      });
+      imported++;
+    }
+    res.send(`<html><body style="font-family:sans-serif;padding:2rem;text-align:center"><h1>✅ 迁移完成</h1><p>已导入 ${imported} 篇文章到数据库</p><a href="/admin?token=${req.adminToken || ''}">← 返回后台</a></body></html>`);
+  } catch (e) {
+    res.status(500).send('迁移失败: ' + e.message);
+  }
 });
 
 // ────────────────────────────────────────
@@ -343,7 +369,7 @@ function renderBlogList(posts, o) {
   const pg = totalPages > 1 ? '<nav class="pagination">' + (page > 1 ? '<a href="/blog?page=' + (page-1) + (tag?'&tag='+encodeURIComponent(tag):'') + '">←</a>' : '') +
     '<span>' + page + '/' + totalPages + '</span>' + (page < totalPages ? '<a href="/blog?page=' + (page+1) + (tag?'&tag='+encodeURIComponent(tag):'') + '">→</a>' : '') + '</nav>' : '';
   return '<!DOCTYPE html><html lang=zh-CN><head><meta charset=UTF-8><meta name=viewport content="width=device-width,initial-scale=1">' +
-    '<title>' + t + ' - IP/DNS 检测工具</title><meta name=description content="IP检测、DNS泄漏检测、隐私保护文章">' +
+    '<title>' + t + ' - IP/DNS 检测工具</title><meta name=description content="IP检测、DNS泄漏测试、隐私保护文章">' +
     '<link rel=canonical href="' + baseUrl + '/blog' + (tag?'?tag='+encodeURIComponent(tag):'') + '">' +
     '<meta property=og:title content="' + t + '"><meta property=og:description content="网络诊断与隐私保护相关内容">' +
     '<meta name=robots content="index,follow"><style>' + S + '</style></head><body>' +
@@ -439,6 +465,12 @@ function renderAdminDashboard(posts, totalViews, allTags, token) {
       '<a href=/ target=_blank style="display:inline-block;margin-right:1rem">🌐 访问首页</a>' +
       '<a href=/blog target=_blank style="display:inline-block;margin-right:1rem">📖 查看博客</a>' +
       '<a href=/blog/sitemap.xml target=_blank style="display:inline-block">🗺️ Sitemap</a>' +
+    '</div>' +
+    '<div class=card style="border-left:4px solid #4361ee"><h3>📥 数据迁移</h3>' +
+      '<p style="font-size:.85rem;color:#555;margin-bottom:.8rem">如果你此前通过后台保存的文章没有显示，或已有的 .md 文件未被同步，点击下方按钮将文件系统文章导入数据库。</p>' +
+      '<form method=POST action=/admin/migrate' + tok + ' style=display:inline>' +
+        '<button type=submit class=btn>🔄 从.md文件导入到数据库</button>' +
+      '</form>' +
     '</div></div></body></html>';
 }
 
@@ -549,10 +581,6 @@ function renderAdminEditor(post, token) {
 
 // ────────────────────────────────────────
 // Start
-// ────────────────────────────────────────
-
-// ────────────────────────────────────────
-// Export for Vercel
 // ────────────────────────────────────────
 
 module.exports = app;
